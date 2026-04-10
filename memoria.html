@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <style>
+        body{
+            margin:0%
+            font-family: Arial, sans-serif;
+background: #1a0533; /* roxo bem escuro */
+display: flex;
+justify-content: center;
+align-items: flex-start;
+min-height: 100vh;
+padding: 30px 10px;
+}
+.container {
+text-align: center;
+max-width: 400px;
+width: 100%;
+}
+
+h1 {
+color: #e9d5ff;
+margin-bottom: 20px;
+font-size: 1.6rem;
+}
+.painel {
+display: flex;
+justify-content: center;
+gap: 20px;
+margin-bottom: 20px;
+}
+
+.info {
+background: rgba(255, 255, 255, 0.07);
+border: 1px solid rgba(255, 255, 255, 0.15);
+border-radius: 10px;
+padding: 10px 20px;
+color: #c4b5fd;
+font-size: 0.85rem;
+}
+.info span {
+display: block;
+font-size: 1.5rem;
+font-weight: bold;
+color: #fff;
+}
+#grade {
+display: grid;
+grid-template-columns: repeat(4, 80px);
+gap: 12px;
+justify-content: center;
+margin-bottom: 24px;
+}
+.carta {
+width: 80px;
+height: 80px;
+cursor: pointer;
+perspective: 600px; /* dá a sensação de profundidade 3D */
+}
+
+.carta-inner {
+width: 100%;
+height: 100%;
+position: relative;
+transform-style: preserve-3d; /* mantém os filhos no espaço 3D */
+transition: transform 0.5s ease; /* animação de 0.5s */
+border-radius: 10px;
+}
+
+.carta.virada .carta-inner {
+transform: rotateY(180deg); /* gira 180° quando tem a classe "virada" */
+}
+
+.carta-verso,
+.carta-frente {
+position: absolute; /* os dois lados ficam sobrepostos */
+inset: 0;
+display: flex;
+align-items: center;
+justify-content: center;
+border-radius: 10px;
+backface-visibility: hidden; /* esconde o lado de trás */
+font-size: 2rem;
+}
+.carta-verso {
+background: linear-gradient(135deg, #5b21b6, #7c3aed);
+border: 2px solid rgba(167, 139, 250, 0.4);
+color: rgba(255,255,255,0.5);
+font-size: 1.8rem;
+font-weight: bold;
+}
+
+.carta-frente {
+background: #2d1a4e;
+border: 2px solid rgba(167, 139, 250, 0.5);
+transform: rotateY(180deg); /* começa de costas — já girada */
+}
+
+.carta.acertada .carta-frente {
+border-color: #16a34a; /* borda verde quando acerta o par */
+background: #0d2818;
+}
+
+button {
+background: linear-gradient(135deg, #5b21b6, #7c3aed);
+color: #fff;
+border: none;
+border-radius: 10px;
+padding: 10px 28px;
+font-size: 1rem;
+font-weight: bold;
+cursor: pointer;
+}
+button:hover { opacity: 0.85; }
+
+
+    </style>
+</head>
+<body>
+    <div class="container">
+
+        <h1>🧠 Jogo da Memória</h1>
+        
+        <div class="painel">
+        <div class="info">
+        Tentativas
+        <span id="tentativas">0</span>
+        </div>
+        <div class="info">
+        Tempo
+        <span id="tempo">0s</span>
+        </div>
+        <!-- as cartas vão aqui -->
+
+<button onclick="reiniciar()">🔄 Reiniciar</button>
+        </div>
+    </div class="carta">
+    <div class="carta">
+        <div class="carta-inner">
+        <div class="carta-verso"></div> <!-- o "?" -->
+        <div class="carta-frente">🐶</div> <!-- o emoji -->
+        </div>
+        </div>
+        
+        </div>
+        <script>
+            const emojis = [
+'🐶', '🐱', '🦊', '🐸', '🦋', '⭐'
+];
+
+function embaralhar(arr) {
+// duplica: ['🐶','🐶','🐱','🐱', ...]
+let lista = [...arr, ...arr];
+
+// Fisher-Yates: percorre de trás para frente
+// e troca cada elemento com um aleatório antes dele
+for (let i = lista.length - 1; i > 0; i--) {
+let j = Math.floor(Math.random() * (i + 1));
+[lista[i], lista[j]] = [lista[j], lista[i]]; // troca
+}
+return lista;
+}
+let cartasViradas = []; // guarda as 2 cartas clicadas na rodada
+let pares = 0; // quantos pares foram encontrados
+let tentativas = 0; // total de tentativas
+let travado = false; // impede clique durante a verificação
+let segundos = 0; // cronômetro
+let intervalo = null; // referência ao setInterval do cronômetro
+function criarCartas() {
+const grade = document.getElementById('grade');
+grade.innerHTML = ''; // limpa a grade antes de criar
+const lista = embaralhar(emojis);
+
+lista.forEach((emoji, indice) => {
+const carta = document.createElement('div');
+carta.className = 'carta';
+carta.dataset.emoji = emoji; // guarda qual emoji é essa carta
+
+carta.innerHTML = `
+<div class="carta-inner">
+<div class="carta-verso">?</div>
+<div class="carta-frente">${emoji}</div>
+</div>
+`;
+
+carta.addEventListener('click', virarCarta);
+grade.appendChild(carta);
+});
+}
+function virarCarta() {
+// ignora se travado ou se clicou na mesma carta
+if (travado || this.classList.contains('virada')) return;
+// vira a carta (adiciona a classe que o CSS usa)
+this.classList.add('virada');
+cartasViradas.push(this);
+
+// esperamos 2 cartas para verificar
+if (cartasViradas.length === 2) {
+tentativas++;
+document.getElementById('tentativas').textContent = tentativas;
+const [c1, c2] = cartasViradas; // desestrutura as 2 cartas
+
+if (c1.dataset.emoji === c2.dataset.emoji) {
+// ✅ É PAR!
+c1.classList.add('acertada');
+c2.classList.add('acertada');
+c1.removeEventListener('click', virarCarta);
+c2.removeEventListener('click', virarCarta);
+cartasViradas = [];
+pares++;
+if (pares === emojis.length) ganhou();
+} else {
+// ❌ Não é par — espera 0.8s e fecha as duas
+travado = true;
+setTimeout(() => {
+c1.classList.remove('virada');
+c2.classList.remove('virada');
+cartasViradas = [];
+travado = false;
+}, 800);
+}
+}
+}
+function iniciarCronometro() {
+segundos = 0;
+clearInterval(intervalo); // garante que não rode dois ao mesmo tempo
+intervalo = setInterval(() => {
+segundos++;
+document.getElementById('tempo').textContent = segundos + 's';
+}, 1000); // executa a cada 1000 ms = 1 segundo
+}
+
+function ganhou() {
+clearInterval(intervalo); // para o cronômetro
+setTimeout(() => {
+alert(`🎉 Parabéns! ${tentativas} tentativas em ${segundos}s!`);
+}, 300); // pequena pausa antes do alerta
+}
+
+function reiniciar() {
+clearInterval(intervalo);
+pares = 0;
+tentativas = 0;
+travado = false;
+cartasViradas = [];
+document.getElementById('tentativas').textContent = '0';
+document.getElementById('tempo').textContent = '0s';
+criarCartas(); // recria as cartas embaralhadas
+iniciarCronometro(); // reinicia o tempo
+}
+
+// Inicia o jogo quando a página carrega
+reiniciar();
+
+        </script>
+</body>
+</html>
